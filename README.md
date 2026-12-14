@@ -99,3 +99,23 @@ Pour comparer : les copies pèsent 20 Mo (medium) et 1,7 Mo (thumb) pour toutes 
 | Temps de chargement (Load) | 385 ms           | 324 ms |
 
 Depuis le début, la page est passée de 125 requêtes, 737 Mo et 14,07 s de chargement à 22 requêtes, 736 Ko et 324 ms, donc un poids divisé par environ 1 000. Il reste des améliorations possibles : plusieurs tailles selon l'écran (`srcset`) et des `width` / `height` pour que le navigateur réserve la place avant le chargement.
+
+## 5. Conclusion
+
+| Mesure                               | Avant               | Après                                 |
+| ------------------------------------ | ------------------- | ------------------------------------- |
+| Requêtes SQL                         | 164                 | 164 (H1 non corrigée)                 |
+| Requêtes HTTP (au chargement)        | 125                 | 22                                    |
+| Poids transféré                      | 737 Mo              | 736 Ko                                |
+| Image la plus lourde chargée         | 19,3 Mo             | environ 166 Ko                        |
+| Poids des images servies par la page | 918 Mo (originaux)  | 21,7 Mo (medium 20 Mo + thumb 1,7 Mo) |
+| Temps de réponse du serveur          | environ 281 ms      | environ 212 ms                        |
+| Temps de chargement (Load)           | 14,07 s             | 324 ms                                |
+| En-tête `Cache-Control`              | `no-cache, private` | `max-age=300, public, s-maxage=3600`  |
+| Images sans `alt`                    | 121 sur 121         | 0                                     |
+
+J'ai corrigé et mesuré quatre hypothèses : H2 (images plus légères), H3 (chargement différé des images), H4 (cache HTTP) et H5 (HTML complet). Le plus gros gain vient des images, comme je le pensais au départ : la page est passée de 737 Mo à 736 Ko, soit un poids divisé par environ 1 000, et le chargement de 14,07 s à 324 ms.
+
+**Ce que je n'ai pas fait :** je n'ai pas corrigé H1 (les 164 requêtes SQL), faute de temps. Ça se corrigerait en remplaçant les requêtes dans la boucle par une seule requête avec des jointures, dans `GalaxyRepository` (avec le QueryBuilder de Doctrine). Je n'ai pas non plus refait de mesure Lighthouse après les corrections, donc je ne donne pas de nouveau score.
+
+**Améliorations futures :** corriger H1, ajouter `srcset` et `width` / `height` sur les images, adapter la page au mobile .
