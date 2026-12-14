@@ -51,9 +51,37 @@ J'ai utilisé quatre outils : la barre du profiler Symfony (qui compte les requ�
 | Total Blocking Time         | Lighthouse       | 2 320 ms                               |
 | CLS                         | Lighthouse       | 0                                      |
 | En-tête `Cache-Control`     | `curl -I`        | `no-cache, private`                    |
+| Images sans `alt`           | console Chrome   | 121 sur 121                            |
 
 En regardant le code source de la page (Ctrl+U), il n'y a ni viewport ni lang, et le titre est « Hello CarouselController! ».
 
 Ces mesures montrent que le plus gros problème est le poids des images : sur 737 Mo, presque tout (736,9 Mo) vient des 121 images, alors que le serveur répond vite (environ 281 ms). C'est pour ça que le LCP est à 60,7 s. Les 164 requêtes SQL confirment aussi un vrai problème, mais moins grave sur ma machine parce que la base est en local. Le CLS est à 0, donc la page ne bouge pas pendant le chargement : ce n'est pas un problème ici.
 
 Les captures d'écran de ces mesures (profiler Symfony, Network, Timing, Lighthouse et en-tête de cache) sont dans le dossier `docs/captures/`.
+
+## 4. Solutions : ce que j'ai corrigé dans le code
+
+Les solutions portent le numéro de l'hypothèse qu'elles corrigent (S5 corrige H5)
+**S5. Compléter le HTML (pour H5).**
+Dans `base.html.twig`, j'ai ajouté `lang="fr"` sur la balise `<html>`, la balise `viewport` pour le mobile et une meta description. Dans le template du carousel, j'ai remplacé le titre « Hello CarouselController! » par un vrai titre qui décrit la page, ajouté une description, et mis un attribut `alt` sur chaque image, à partir du titre de la galerie (sans les balises HTML qu'il peut contenir).
+
+**Remesure :** la même commande dans la console de Chrome, après avoir scrollé jusqu'en bas de la page, donne maintenant **0 image sans `alt`** (avant : 121). Le code source (Ctrl+U) contient bien `lang`, `viewport` et la meta description, et la page s'affiche exactement comme avant.
+Cette correction ne change pas la vitesse de la page, comme je m'y attendais : elle améliore l'accessibilité, le référencement et l'affichage sur téléphone.
+
+**S4. Ajouter du cache HTTP (pour H4).**
+Dans le contrôleur de la page, j'ai ajouté un attribut `#[Cache]` avec un `maxage` de 300 secondes (le navigateur garde la page 5 minutes), un `smaxage` de 3600 secondes (un cache partagé comme un CDN la garde 1 heure) et `public`. La page est publique et ne contient rien de personnel, donc il n'y a pas de risque à la mettre en cache
+
+**Remesure :** avec la même commande `curl -I`, l'en-tête `Cache-Control` passe de `no-cache, private` à `max-age=300, public, s-maxage=3600`. Ça veut dire que le navigateur peut maintenant réutiliser la page pendant 5 minutes au lieu de la redemander au serveur à chaque visite, et qu'un CDN pourrait la garder 1 heure. La page s'affiche exactement comme avant.
+
+**S3. Ne charger que les images utiles (pour H3).**
+Dans le template du carousel, j'ai ajouté `loading="lazy"` et `decoding="async"` sur les images, sauf sur la première grande image, qui est celle du LCP : elle a `fetchpriority="high"` pour que le navigateur la charge en premier. Comme ça, les images qui sont en bas de la page ne se téléchargent que quand on s'en approche.
+
+**Remesure (au chargement de la page, sans scroller) :**
+
+| Mesure                     | Avant   | Après   |
+| -------------------------- | ------- | ------- |
+| Requêtes HTTP              | 125     | 21      |
+| Poids transféré            | 737 Mo  | 97,7 Mo |
+| Temps de chargement (Load) | 14,07 s | 385 ms  |
+
+Le nombre de requêtes et le temps de chargement ont beaucoup baissé, parce que le navigateur ne télécharge plus que les images proches de l'écran. Mais il reste 97,7 Mo à charger, parce que les premières images sont toujours les photos d'origine de 10 à 14 Mo : le plus gros gain sur le poids viendra de la correction H2 (images plus petites).
