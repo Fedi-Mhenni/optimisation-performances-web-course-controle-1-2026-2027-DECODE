@@ -85,3 +85,17 @@ Dans le template du carousel, j'ai ajouté `loading="lazy"` et `decoding="async"
 | Temps de chargement (Load) | 14,07 s | 385 ms  |
 
 Le nombre de requêtes et le temps de chargement ont beaucoup baissé, parce que le navigateur ne télécharge plus que les images proches de l'écran. Mais il reste 97,7 Mo à charger, parce que les premières images sont toujours les photos d'origine de 10 à 14 Mo : le plus gros gain sur le poids viendra de la correction H2 (images plus petites).
+
+**S2. Alléger les images (pour H2).**
+À partir des photos d'origine, j'ai créé deux copies plus légères au format WebP : des « medium » (1600 px de large maximum) pour les grandes images et des « thumb » (200 px de haut) pour les miniatures. Elles sont dans `app/assets/img/medium` et `app/assets/img/thumb`.
+Pour comparer : les copies pèsent 20 Mo (medium) et 1,7 Mo (thumb) pour toutes les images, contre 918 Mo pour les originaux.
+
+**Remesure (au chargement de la page, sans scroller) :**
+
+| Mesure                     | Avant (après S3) | Après  |
+| -------------------------- | ---------------- | ------ |
+| Requêtes HTTP              | 21               | 22     |
+| Poids transféré            | 97,7 Mo          | 736 Ko |
+| Temps de chargement (Load) | 385 ms           | 324 ms |
+
+Depuis le début, la page est passée de 125 requêtes, 737 Mo et 14,07 s de chargement à 22 requêtes, 736 Ko et 324 ms, donc un poids divisé par environ 1 000. Il reste des améliorations possibles : plusieurs tailles selon l'écran (`srcset`) et des `width` / `height` pour que le navigateur réserve la place avant le chargement.
